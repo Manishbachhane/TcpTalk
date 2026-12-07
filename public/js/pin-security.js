@@ -248,7 +248,7 @@
 
   async function fetchServerStatus() {
     try {
-      const res = await fetch(global.tcpTalkUrl ? global.tcpTalkUrl(`/api/pin/status?deviceId=${encodeURIComponent(getDeviceId())}`) : `/api/pin/status?deviceId=${encodeURIComponent(getDeviceId())}`, { cache: "no-store" });
+      const res = await fetch(`/api/pin/status?deviceId=${encodeURIComponent(getDeviceId())}`, { cache: "no-store" });
       if (!res.ok) throw new Error("HTTP " + res.status);
       const data = await res.json();
       serverStatus = {
@@ -520,7 +520,7 @@
 
       // 1. Try server verification first (authoritative Admin PIN)
       try {
-        const res = await fetch(global.tcpTalkUrl ? global.tcpTalkUrl("/api/pin/verify") : "/api/pin/verify", {
+        const res = await fetch("/api/pin/verify", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ pin: candidate, name: nameInp.value.trim().slice(0, 30), deviceId: getDeviceId() }),
@@ -626,7 +626,7 @@
         const errEl = card.querySelector("#recoveryError");
         errEl.textContent = "";
         try {
-          const res = await fetch(global.tcpTalkUrl ? global.tcpTalkUrl("/api/pin/reset") : "/api/pin/reset", {
+          const res = await fetch("/api/pin/reset", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -723,7 +723,7 @@
         const cp = confInp.value;
         curInp.value = newInp.value = confInp.value = "";
         try {
-          const res = await fetch(global.tcpTalkUrl ? global.tcpTalkUrl("/api/pin/setup") : "/api/pin/setup", {
+          const res = await fetch("/api/pin/setup", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ currentPin: cur, pin: np, confirmPin: cp }),

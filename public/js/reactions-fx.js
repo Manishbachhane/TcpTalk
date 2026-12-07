@@ -299,7 +299,7 @@
 
   function syncServerGifs() {
     if (typeof fetch !== "function") return;
-    fetch(global.tcpTalkUrl ? global.tcpTalkUrl("/api/gifs") : "/api/gifs")
+    fetch("/api/gifs")
       .then((res) => (res.ok ? res.json() : []))
       .then((files) => {
         if (!Array.isArray(files)) return;

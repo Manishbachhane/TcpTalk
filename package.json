@@ -6,13 +6,8 @@
     "dev": "node --watch server.js"
   },
   "dependencies": {
-    "@capacitor/android": "^9.1.1",
-    "@capacitor/core": "^9.1.1",
     "emoji-picker-element": "^1.30.0",
     "emoji-picker-element-data": "^1.9.0",
     "ws": "^8.18.0"
-  },
-  "devDependencies": {
-    "@capacitor/cli": "^9.1.1"
   }
 }

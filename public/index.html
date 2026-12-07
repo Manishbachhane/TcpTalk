@@ -6,7 +6,6 @@
   <title>Connected Kamine</title>
   <link rel="manifest" href="/manifest.json" />
   <script type="module" src="/vendor/emoji-picker/index.js"></script>
-  <script src="/js/mobile-host.js"></script>
   <script src="/js/pin-security.js"></script>
   <script src="/js/offline-store.js"></script>
   <script src="/js/bluetooth-client.js"></script>
@@ -1537,7 +1536,6 @@
           <div class="header-sub" id="memberCountLabel">0 online</div>
         </div>
         <div class="header-right">
-          <button type="button" id="hostJoinBtn" class="header-btn" title="Host or Join Chat on Wi-Fi / Hotspot" style="display: none;">📱 Host/Join</button>
           <button type="button" id="notifyBtn" class="header-btn" title="Enable/disable push & sound notifications">🔔 Alerts</button>
           <button type="button" id="networkBtn" class="header-btn" title="Local Wi-Fi, Bluetooth & Pairing Status">📡 Network</button>
           <button type="button" id="pinSettingsBtn" class="header-btn" title="PIN & Auto-Lock Settings">🛡️ PIN</button>
@@ -1748,7 +1746,7 @@
     ];
 
     let localGifFiles = [];
-    fetch(window.tcpTalkUrl ? window.tcpTalkUrl("/api/gifs") : "/api/gifs")
+    fetch("/api/gifs")
       .then((r) => r.json())
       .then((files) => {
         if (Array.isArray(files)) {
@@ -2944,7 +2942,7 @@
       const protocol = location.protocol === "https:" ? "wss:" : "ws:";
       const token = window.PinSecurity ? window.PinSecurity.getPinToken() : "";
       const qs = token ? `?pinToken=${encodeURIComponent(token)}` : "";
-      ws = new WebSocket(window.tcpTalkWsUrl ? window.tcpTalkWsUrl(qs) : `${protocol}//${location.host}${qs}`);
+      ws = new WebSocket(`${protocol}//${location.host}${qs}`);
 
       ws.onopen = () => {
         statusEl.textContent = "Connected";
@@ -3283,7 +3281,7 @@
     document.getElementById("networkBtn").addEventListener("click", async () => {
       let info = null;
       try {
-        info = await (await fetch(window.tcpTalkUrl ? window.tcpTalkUrl("/api/network") : "/api/network", { cache: "no-store" })).json();
+        info = await (await fetch("/api/network", { cache: "no-store" })).json();
       } catch {}
       const modal = document.createElement("div");
       modal.className = "pin-overlay open";
@@ -3409,7 +3407,7 @@
         if (!pin) return;
         errEl.textContent = "";
         try {
-          const res = await fetch(window.tcpTalkUrl ? window.tcpTalkUrl("/api/pin/verify") : "/api/pin/verify", {
+          const res = await fetch("/api/pin/verify", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ pin }),
@@ -3520,33 +3518,16 @@
       navigator.serviceWorker.register("/sw.js").catch(() => {});
     }
 
-    const hostJoinBtn = document.getElementById("hostJoinBtn");
-    if (hostJoinBtn && window.TcpTalkMobile && window.TcpTalkMobile.isAndroidApp()) {
-      hostJoinBtn.style.display = "inline-flex";
-      hostJoinBtn.addEventListener("click", async () => {
-        const prev = window.TcpTalkMobile.getHostOrigin();
-        const next = await window.TcpTalkMobile.openHostJoinModal(true);
-        if (next && next !== prev) {
-          location.reload();
-        }
-      });
-    }
-
-    const startAppFlow = async () => {
-      if (window.TcpTalkMobile && window.TcpTalkMobile.isAndroidApp()) {
-        await window.TcpTalkMobile.ensureConnected();
-      }
-      if (window.PinSecurity) {
-        await window.PinSecurity.ensureUnlocked();
+    if (window.PinSecurity) {
+      window.PinSecurity.ensureUnlocked().then(() => {
         myRealName = sessionStorage.getItem("wifi_chat_session_name") || localStorage.getItem("wifi_chat_real_name") || myRealName;
         shareRealName = localStorage.getItem("wifi_chat_share_real") !== "0";
         updateIdentityUI();
         connect();
-      } else {
-        connect();
-      }
-    };
-    startAppFlow();
+      });
+    } else {
+      connect();
+    }
   </script>
 </body>
 </html>
