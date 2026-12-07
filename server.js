@@ -1086,6 +1086,42 @@ wss.on("connection", (ws, req) => {
         return;
       }
 
+      if (message.type === "clear_all") {
+        const { name: room, group: targetGroup } = getOrCreateGroup(message.room || clientState.room);
+        const hasPin = Boolean(pinConfig && pinConfig.pinHash);
+        const pinOk = hasPin ? verifyPinToken(message.pinToken) : true;
+        const isAdmin = !targetGroup.adminClientId || targetGroup.adminClientId === clientState.clientId;
+        if (!pinOk || (!hasPin && !isAdmin)) {
+          ws.send(JSON.stringify({ type: "error", message: "Admin PIN verification required to delete all chat." }));
+          return;
+        }
+        targetGroup.history = [];
+        targetGroup.pinned = null;
+        if (saveTimer) {
+          clearTimeout(saveTimer);
+          saveTimer = null;
+        }
+        try {
+          const obj = {};
+          for (const [roomName, grp] of groups.entries()) {
+            obj[roomName] = {
+              history: grp.history,
+              adminClientId: grp.adminClientId,
+              pinned: grp.pinned,
+              kind: grp.kind || "public",
+              discoverable: grp.discoverable !== false,
+              allowedClientIds: grp.allowedClientIds || [],
+            };
+          }
+          fs.writeFileSync(HISTORY_FILE, JSON.stringify(obj, null, 2));
+        } catch (err) {
+          console.error("Could not save cleared history:", err.message);
+        }
+        broadcastRoomEvent(room, { type: "clear_all", room });
+        bluetoothBridge.broadcast({ type: "clear_all", room });
+        return;
+      }
+
       if (message.type === "delete_group") {
         const room = sanitizeGroup(message.room || clientState.room);
         if (room === DEFAULT_GROUP) {

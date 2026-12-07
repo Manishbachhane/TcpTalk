@@ -1542,6 +1542,7 @@
           <button type="button" id="lockAppBtn" class="header-btn" title="Lock App Now">🔒 Lock</button>
           <button type="button" id="inviteBtn" class="header-btn" title="Copy group invite link">🔗 Invite</button>
           <button type="button" id="clearChatBtn" class="header-btn danger" title="Clear chat on your screen only">🧹 Clear</button>
+          <button type="button" id="deleteAllBtn" class="header-btn danger" title="Permanently delete all chat for everyone">💣 Delete All</button>
           <button type="button" id="toggleGifBarBtn" class="header-btn" title="Enter Admin PIN to unlock GIF buttons">🔒 Unlock GIFs</button>
           <button type="button" id="leaveChannelBtn" class="header-btn" title="Leave current channel" style="display: none;">🚪 Leave</button>
           <button type="button" id="deleteGroupBtn" class="header-btn danger" title="Delete this group (Admin only)" style="display: none;">🗑️ Delete Group</button>
@@ -1645,6 +1646,7 @@
     const notifyBtn = document.getElementById("notifyBtn");
     const inviteBtn = document.getElementById("inviteBtn");
     const clearChatBtn = document.getElementById("clearChatBtn");
+    const deleteAllBtn = document.getElementById("deleteAllBtn");
     const deleteGroupBtn = document.getElementById("deleteGroupBtn");
     const themeBtns = Array.from(document.querySelectorAll(".theme-opt"));
     const pinnedBannerEl = document.getElementById("pinnedBanner");
@@ -1941,23 +1943,25 @@
       gifGridEl.innerHTML = "";
       const q = filter.trim().toLowerCase();
 
-      for (const file of localGifFiles) {
-        if (q && !file.name.toLowerCase().includes(q)) continue;
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "gif-choice";
-        const img = document.createElement("img");
-        img.src = file.url;
-        img.alt = file.name;
-        const lbl = document.createElement("span");
-        lbl.textContent = file.name;
-        btn.append(img, lbl);
-        btn.addEventListener("click", () => {
-          sendChatPayload({ kind: "gif_url", gifUrl: file.url, text: `[GIF: ${file.name}]` });
-          gifPickerEl.classList.remove("open");
-          messageInput.focus();
-        });
-        gifGridEl.appendChild(btn);
+      if (isGifBarUnlocked()) {
+        for (const file of localGifFiles) {
+          if (q && !file.name.toLowerCase().includes(q)) continue;
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "gif-choice";
+          const img = document.createElement("img");
+          img.src = file.url;
+          img.alt = file.name;
+          const lbl = document.createElement("span");
+          lbl.textContent = file.name;
+          btn.append(img, lbl);
+          btn.addEventListener("click", () => {
+            sendChatPayload({ kind: "gif_url", gifUrl: file.url, text: `[GIF: ${file.name}]` });
+            gifPickerEl.classList.remove("open");
+            messageInput.focus();
+          });
+          gifGridEl.appendChild(btn);
+        }
       }
 
       for (const gif of GIF_STICKERS) {
@@ -2246,6 +2250,78 @@
       clearChatBtn.textContent = "✅ Cleared";
       setTimeout(() => { clearChatBtn.textContent = orig; }, 1400);
     });
+
+    if (deleteAllBtn) {
+      deleteAllBtn.addEventListener("click", () => {
+        const existing = document.getElementById("deleteAllModal");
+        if (existing) existing.remove();
+        const modal = document.createElement("div");
+        modal.id = "deleteAllModal";
+        modal.style.cssText = [
+          "position:fixed",
+          "inset:0",
+          "z-index:6000",
+          "display:flex",
+          "align-items:center",
+          "justify-content:center",
+          "padding:16px",
+          "background:rgba(15,23,42,0.62)",
+          "backdrop-filter:blur(4px)"
+        ].join(";");
+        modal.innerHTML = `
+          <div style="width:100%;max-width:350px;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:16px;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,0.35);">
+            <h3 style="margin:0 0 6px 0;font-size:17px;color:#ef4444;">💣 Delete Everything?</h3>
+            <p style="margin:0 0 14px 0;font-size:13px;color:var(--muted);">This will permanently delete all messages, polls, GIFs, and pinned items for <strong>everyone</strong>.</p>
+            <form id="deleteAllForm" style="display:flex;flex-direction:column;gap:10px;">
+              <input id="deleteAllPinInput" type="password" inputmode="numeric" maxlength="12" placeholder="Enter Admin PIN..." autocomplete="off" required style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface-alt);color:var(--text);font-size:15px;outline:none;" />
+              <div id="deleteAllErr" style="color:#ef4444;font-size:12px;min-height:16px;"></div>
+              <div style="display:flex;justify-content:flex-end;gap:8px;">
+                <button type="button" id="deleteAllCancelBtn" style="border:1px solid var(--border);background:var(--surface-alt);color:var(--text);border-radius:10px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;">Cancel</button>
+                <button type="submit" style="border:0;background:#dc2626;color:#fff;border-radius:10px;padding:8px 16px;font-size:13px;font-weight:700;cursor:pointer;">Delete for All</button>
+              </div>
+            </form>
+          </div>
+        `;
+        document.body.appendChild(modal);
+
+        const pinInput = document.getElementById("deleteAllPinInput");
+        const errEl = document.getElementById("deleteAllErr");
+        const cancelBtn = document.getElementById("deleteAllCancelBtn");
+        const form = document.getElementById("deleteAllForm");
+        setTimeout(() => pinInput && pinInput.focus(), 20);
+
+        cancelBtn.addEventListener("click", () => modal.remove());
+        modal.addEventListener("click", (e) => {
+          if (e.target === modal) modal.remove();
+        });
+
+        form.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const pin = (pinInput.value || "").trim();
+          if (!pin) return;
+          errEl.textContent = "";
+          try {
+            const res = await fetch("/api/pin/verify", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ pin }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (res.ok && data.ok) {
+              if (ws && ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({ type: "clear_all", room: currentRoom, pinToken: data.token || "" }));
+              }
+              modal.remove();
+            } else {
+              errEl.textContent = data.error || "Incorrect Admin PIN.";
+              pinInput.select();
+            }
+          } catch {
+            errEl.textContent = "Could not verify PIN.";
+          }
+        });
+      });
+    }
 
     deleteGroupBtn.addEventListener("click", () => {
       if (currentRoom === "general") return;
@@ -3024,9 +3100,16 @@
           return;
         }
 
-        if (data.type === "clear" && data.room === currentRoom) {
+        if ((data.type === "clear" || data.type === "clear_all") && data.room === currentRoom) {
           messagesEl.innerHTML = "";
           renderPinnedBanner(null);
+          typingUsers.clear();
+          renderTypingBar();
+          clearReply();
+          localStorage.removeItem("wifi_chat_cleared");
+          if (window.OfflineStore && window.OfflineStore.clearRoom) {
+            window.OfflineStore.clearRoom(currentRoom);
+          }
           showEmptyHintIfNeeded();
           return;
         }
@@ -3065,7 +3148,11 @@
           updateAdminUI();
           renderPinnedBanner(data.pinned);
           if (window.OfflineStore && Array.isArray(data.messages)) {
-            window.OfflineStore.saveMessages(currentRoom, data.messages);
+            if (data.messages.length === 0 && window.OfflineStore.clearRoom) {
+              window.OfflineStore.clearRoom(currentRoom);
+            } else {
+              window.OfflineStore.saveMessages(currentRoom, data.messages);
+            }
           }
           messagesEl.innerHTML = "";
           const clearedAt = getClearedMap()[currentRoom] || 0;
@@ -3341,7 +3428,7 @@
     const gifBarUnlockedKey = "wifi_chat_gif_bar_unlocked";
 
     function isGifBarUnlocked() {
-      return sessionStorage.getItem(gifBarUnlockedKey) === "1";
+      return sessionStorage.getItem("wifi_chat_gif_bar_unlocked") === "1";
     }
 
     function syncGifBarVisibility() {
@@ -3356,6 +3443,7 @@
           ? "Click to lock & hide all GIF buttons"
           : "Enter Admin PIN to unlock GIF buttons";
       }
+      renderGifs(gifSearchEl ? gifSearchEl.value : "");
     }
 
     function openGifUnlockModal() {

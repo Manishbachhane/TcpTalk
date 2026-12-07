@@ -110,6 +110,23 @@
     });
   }
 
+  async function clearRoom(room) {
+    const db = await openDb();
+    if (!db) return;
+    return new Promise((resolve) => {
+      const tx = db.transaction(["messages", "outbox"], "readwrite");
+      const msgStore = tx.objectStore("messages");
+      const idx = msgStore.index("room");
+      const req = idx.getAllKeys(room || "general");
+      req.onsuccess = () => {
+        for (const k of req.result || []) msgStore.delete(k);
+      };
+      tx.objectStore("outbox").clear();
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    });
+  }
+
   global.OfflineStore = {
     saveMessage,
     saveMessages,
@@ -117,5 +134,6 @@
     enqueueOutbox,
     getOutbox,
     removeOutbox,
+    clearRoom,
   };
 })(window);
